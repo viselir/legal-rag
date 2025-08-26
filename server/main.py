@@ -1,6 +1,6 @@
 # main.py
-from config import load_env, DEFAULT_MODEL
-from chat_cli import repl
+from server.config import load_env, DEFAULT_MODEL
+from server.chat_cli import repl
 
 def main():
     load_env()

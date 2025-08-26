@@ -8,7 +8,7 @@ from typing import List
 from textwrap import dedent
 from google import genai
 
-from config import load_env, INDEX_DIR, DEFAULT_MODEL
+from server.config import load_env, INDEX_DIR, DEFAULT_MODEL
 from vectorstore import load_faiss_index
 from retriever import make_combined_retriever
 

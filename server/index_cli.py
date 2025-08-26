@@ -1,6 +1,6 @@
 # index_cli.py
 import time
-from config import load_env, load_documents, INDEX_DIR
+from server.config import load_env, load_documents, INDEX_DIR
 
 
 def main():

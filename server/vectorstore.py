@@ -3,8 +3,8 @@ from typing import List
 from pathlib import Path
 from langchain.schema import Document
 from langchain_community.vectorstores import FAISS
-from embeddings import make_embeddings
-from config import INDEX_DIR
+from server.embeddings import make_embeddings
+from server.config import INDEX_DIR
 
 def build_faiss_index(docs: List[Document], persist_dir: Path = INDEX_DIR) -> FAISS:
     persist_dir.mkdir(parents=True, exist_ok=True)

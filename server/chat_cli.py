@@ -2,8 +2,6 @@
 import os
 import sys
 import argparse
-
-# Load .env from the project root explicitly (robust for PyCharm run configs)
 from config import load_env, DEFAULT_MODEL
 load_env()
 from google import genai

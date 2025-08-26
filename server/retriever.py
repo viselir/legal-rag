@@ -10,8 +10,8 @@ from langchain.retrievers.document_compressors import (
     EmbeddingsFilter,
     DocumentCompressorPipeline,
 )
-from embeddings import make_embeddings
-from config import DEFAULT_MODEL
+from server.embeddings import make_embeddings
+from server.config import DEFAULT_MODEL
 
 
 ALLOWED_META = {"type", "section_title", "article_title"}
@@ -40,13 +40,6 @@ def _safe_json_extract(text: str) -> Dict:
 def _parse_query_with_llm(
     llm: ChatGoogleGenerativeAI, question: str
 ) -> Tuple[str, Dict[str, str], Optional[int]]:
-    """
-    Ask the LLM to extract:
-      - query: rewritten/cleaned semantic query string (optional)
-      - filters: {type?, section_title?, article_title?} (exact matches only)
-      - k: optional integer override for top-k
-    Return (query, filters, k_override)
-    """
     sys_prompt = (
         "You are a query parser for a legal RAG system. "
         "Given a user question, output STRICT JSON with keys: "
@@ -74,7 +67,6 @@ def _parse_query_with_llm(
 
 
 def _faiss_supports_filter() -> bool:
-    # FAISS in LangChain often supports equality-based filter dict; we’ll try and fall back if needed.
     return True
 
 
@@ -89,11 +81,9 @@ def _post_filter_by_metadata(docs: List[Document], filters: Dict[str, str]) -> L
             out.append(d)
     return out
 
-
 def _make_llm_extractor(llm_model: Optional[str] = None) -> LLMChainExtractor:
     llm = ChatGoogleGenerativeAI(model=llm_model or DEFAULT_MODEL, temperature=0)
     return LLMChainExtractor.from_llm(llm)
-
 
 def _make_embeddings_filter(similarity_threshold: float = 0.3) -> EmbeddingsFilter:
     emb = make_embeddings()
@@ -101,10 +91,6 @@ def _make_embeddings_filter(similarity_threshold: float = 0.3) -> EmbeddingsFilt
 
 
 class CombinedRetriever:
-    """
-    Self-Query (LLM-parsed filters) + MMR on FAISS + Compression pipeline.
-    """
-
     def __init__(
         self,
         vs: FAISS,
@@ -131,16 +117,9 @@ class CombinedRetriever:
         self.pipeline = DocumentCompressorPipeline(transformers=stages)
 
     def get_relevant_documents(self, question: str) -> List[Document]:
-        """
-        Self-query via LLM -> build metadata filters & k -> MMR search on FAISS
-        -> optional embeddings pre-filter -> LLM extractive compression.
-        Also records a debug snapshot in self.last_debug for --debug-meta.
-        """
-        # 1) Parse user query to (semantic_query, filters, k_override)
         query_text, filters, k_override = _parse_query_with_llm(self.llm, question)
         k = k_override or self.k
 
-        # Debug snapshot
         self.last_debug = {
             "parsed_query": query_text,
             "filters": filters,  # e.g., {"type": "article", "section_title": "..."}
@@ -149,7 +128,6 @@ class CombinedRetriever:
             "filtering": "none",
         }
 
-        # 2) MMR search on FAISS (try metadata filter; else post-filter)
         try:
             if _faiss_supports_filter() and filters:
                 retrieved_docs = self.vs.max_marginal_relevance_search(
@@ -178,7 +156,6 @@ class CombinedRetriever:
 
         self.last_debug["retrieved_before_compression"] = len(retrieved_docs)
 
-        # 3) Compression pipeline: (EmbeddingsFilter?) -> LLMChainExtractor
         compressed_seq = self.pipeline.compress_documents(retrieved_docs, query=query_text)
         compressed_docs = list(compressed_seq)  # ensure List[Document] for typing/linting
         self.last_debug["returned_after_compression"] = len(compressed_docs)
@@ -208,7 +185,7 @@ def make_combined_retriever(
 
 
 if __name__ == "__main__":
-    from config import load_env, INDEX_DIR
+    from server.config import load_env, INDEX_DIR
     from vectorstore import load_faiss_index
 
     load_env()
