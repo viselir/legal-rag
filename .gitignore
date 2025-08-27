@@ -12,11 +12,6 @@ __pycache__/
 .venv/
 venv/
 
-# === Local vector index (rebuildable) ===
-index/
-*.faiss
-*.pkl
-
 # === IDE/editor ===
 .idea/
 .vscode/

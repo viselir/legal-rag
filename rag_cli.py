@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import List
 from textwrap import dedent
 from google import genai
-
+from pathlib import Path
 from config import load_env, INDEX_DIR, DEFAULT_MODEL
 from vectorstore import load_faiss_index
 from retriever import make_combined_retriever
@@ -140,6 +140,21 @@ def format_sources(docs):
         lines.append(" • " + " | ".join(parts))
     return "\n".join(lines)
 
+def format_sources_basic(docs):
+    """Fallback: print file name + page (1-based) from base retriever docs."""
+    lines, seen = [], set()
+    for d in docs:
+        m = d.metadata or {}
+        src = m.get("source") or m.get("file_path") or m.get("path")
+        pg  = m.get("page")
+        if not src:
+            continue
+        name = Path(src).name
+        line = f" • {name} p.{pg+1}" if isinstance(pg, int) else f" • {name}"
+        if line not in seen:
+            lines.append(line)
+            seen.add(line)
+    return "\n".join(lines)
 
 def print_debug(retriever, docs):
     dbg = retriever.get_last_debug()
@@ -160,9 +175,20 @@ def print_debug(retriever, docs):
         )
 
 
-def answer_question(retriever, client, question: str, *, retrieval_query: str = None, model: str = DEFAULT_MODEL, show_debug: bool = False) -> str:
-    """Retrieve with rewritten query; answer with original question; return answer text."""
+def answer_question(
+    retriever,
+    client,
+    question: str,
+    *,
+    retrieval_query: str = None,
+    model: str = DEFAULT_MODEL,
+    show_debug: bool = False,
+    faiss_index=None,                   # <--- חדש
+) -> str:
+
     rq = retrieval_query or question
+
+
     docs = retriever.get_relevant_documents(rq)
     context = "\n\n---\n\n".join(d.page_content.strip() for d in docs)
     prompt = build_prompt(context, question)
@@ -172,8 +198,17 @@ def answer_question(retriever, client, question: str, *, retrieval_query: str = 
     print("\n=== Answer ===\n")
     print(answer)
 
+
+    src_text = (format_sources(docs) or "").strip()
+
+    if (not src_text) and faiss_index is not None:
+        base_ret = faiss_index.as_retriever(search_kwargs={"k": 5})
+        inv = getattr(base_ret, "invoke", None)
+        raw_docs = inv(rq) if callable(inv) else base_ret.get_relevant_documents(rq)
+        src_text = format_sources_basic(raw_docs).strip()
+
     print("\n=== Sources ===\n")
-    print(format_sources(docs))
+    print(src_text or " • (no sources)")
 
     if show_debug:
         print_debug(retriever, docs)
@@ -203,7 +238,12 @@ def main():
     question = " ".join(args.question).strip()
     if question:
         rq = rewrite_question_standalone(client, question, memory, model=args.model)
-        _ = answer_question(retriever, client, question, retrieval_query=rq, model=args.model, show_debug=args.debug_meta)
+        _ = answer_question(
+            retriever, client, question,
+            retrieval_query=rq, model=args.model,
+            show_debug=args.debug_meta,
+            faiss_index=faiss_index,
+        )
         return
 
     # Minimal REPL (no commands)
@@ -224,7 +264,12 @@ def main():
         try:
             memory.add_user(line)
             rq = rewrite_question_standalone(client, line, memory, model=args.model)
-            answer_text = answer_question(retriever, client, line, retrieval_query=rq, model=args.model, show_debug=args.debug_meta)
+            answer_text = answer_question(
+                retriever, client, line,
+                retrieval_query=rq, model=args.model,
+                show_debug=args.debug_meta,
+                faiss_index=faiss_index,
+            )
             memory.add_assistant(answer_text)
             print()
         except Exception as e:

@@ -1,0 +1,21 @@
+# --- LangChain 0.3 line (לשמור בסנכרון) ---
+langchain==0.3.27
+langchain-core==0.3.75
+langchain-community==0.3.28
+langchain-text-splitters==0.3.9
+
+# --- Google via LangChain (gRPC) ---
+langchain-google-genai==2.1.10
+# שים לב: לא מתקינים google-generativeai (מתנגש עם החבילה למעלה)
+
+# --- Google SDK שבו אתה משתמש ב-rag_cli.py ---
+google-genai>=0.3.0
+
+# --- Vector store + PDF ---
+faiss-cpu==1.12.0
+pypdf==6.0.0
+numpy<2
+
+# --- Utilities ---
+python-dotenv==1.1.1
+

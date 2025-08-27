@@ -3,7 +3,7 @@ import os
 import sys
 import argparse
 
-# Load .env from the project root explicitly (robust for PyCharm run configs)
+# Load ..env from the project root explicitly (robust for PyCharm run configs)
 from config import load_env, DEFAULT_MODEL
 load_env()
 from google import genai
@@ -13,7 +13,7 @@ def ask(prompt: str, model: str) -> int:
 
     try:
         if not os.getenv("GOOGLE_API_KEY"):
-            print("Error: GOOGLE_API_KEY not set. Put it in .env", file=sys.stderr)
+            print("Error: GOOGLE_API_KEY not set. Put it in ..env", file=sys.stderr)
             return 2
 
         client = genai.Client()
@@ -36,7 +36,7 @@ def repl(model: str) -> int:
 
     try:
         if not os.getenv("GOOGLE_API_KEY"):
-            print("Error: GOOGLE_API_KEY not set. Put it in .env", file=sys.stderr)
+            print("Error: GOOGLE_API_KEY not set. Put it in ..env", file=sys.stderr)
             return 2
 
         client = genai.Client()
