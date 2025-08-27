@@ -8,7 +8,7 @@ DEFAULT_CHUNK_SIZE = 1000
 DEFAULT_CHUNK_OVERLAP = 120
 
 SECTION_RE = re.compile(r'^\s*Section\s+([A-E])\s*:\s*(.+)$', re.IGNORECASE | re.MULTILINE)
-ARTICLE_RE = re.compile(r'^\s*Article\s+(\d+)\s*[–-]\s*(.+)$', re.IGNORECASE | re.MULTILINE)
+ARTICLE_RE = re.compile( r'^\s*Article\s+(\d+)' r'(?:\s*[-–—:]\s*|\s*\n\s*)'r'(.+)$', re.IGNORECASE | re.MULTILINE)
 ANNEX_RE   = re.compile(r'^\s*Annex\s+([A-C])\s*[–-]\s*(.+)$', re.IGNORECASE | re.MULTILINE)
 
 

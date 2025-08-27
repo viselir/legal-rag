@@ -1,18 +1,25 @@
 # vectorstore.py
-from typing import List
+import time
+import shutil
 from pathlib import Path
-from langchain.schema import Document
+from typing import Tuple, Any
 from langchain_community.vectorstores import FAISS
-from embeddings import make_embeddings
-from config import INDEX_DIR
 
-def build_faiss_index(docs: List[Document], persist_dir: Path = INDEX_DIR) -> FAISS:
-    persist_dir.mkdir(parents=True, exist_ok=True)
-    emb = make_embeddings()
-    vs = FAISS.from_documents(docs, emb)
-    vs.save_local(str(persist_dir))
-    return vs
+def build_and_save(docs, embeddings, index_dir: Path, overwrite: bool = True) -> Tuple[Any, float]:
+    index_dir = Path(index_dir)
+    if overwrite and index_dir.exists():
+        shutil.rmtree(index_dir)
+    index_dir.mkdir(parents=True, exist_ok=True)
 
-def load_faiss_index(persist_dir: Path = INDEX_DIR) -> FAISS:
-    emb = make_embeddings()
-    return FAISS.load_local(str(persist_dir), emb, allow_dangerous_deserialization=True)
+    t0 = time.time()
+    vs = FAISS.from_documents(docs, embeddings)
+    vs.save_local(str(index_dir))
+    dt = time.time() - t0
+    return vs, dt
+
+def load_index(index_dir: Path, embeddings):
+    return FAISS.load_local(
+        str(index_dir),
+        embeddings=embeddings,
+        allow_dangerous_deserialization=True
+    )
